@@ -76,14 +76,14 @@ retrieval:
 query_expansion:
   enabled: true
   n_variants: 5            # 5 generated + 1 original = 6 query variants
-  model: gemini-2.0-flash
+  model: gemini-flash-latest
   max_tokens: 2000
   # When no GOOGLE_API_KEY is present, fall back to deterministic
   # rule-based variants so the retrieval half stays fully testable offline.
   offline_fallback: true
 
 generation:
-  model: gemini-2.0-flash
+  model: gemini-flash-latest
   max_tokens: 4000
   # Answers are prose, so a little sampling reads better than greedy decoding.
   # The judges in eval/ run at 0 instead — they need a stable structure.
@@ -94,4 +94,4 @@ eval:
   results_dir: benchmarks
   k_values: [1, 3, 5, 10]
   latency_percentiles: [50, 95]
-  judge_model: gemini-2.0-flash
+  judge_model: gemini-flash-latest

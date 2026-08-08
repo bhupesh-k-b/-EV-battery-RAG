@@ -18,7 +18,10 @@ from __future__ import annotations
 import json
 import re
 
-DEFAULT_MODEL = "gemini-2.0-flash"
+# "-latest" tracks Google's current Flash release. Pinned model ids are
+# quota-allocated per model, and a project can hold zero quota for a given
+# pin while the alias resolves to one it can call.
+DEFAULT_MODEL = "gemini-flash-latest"
 
 # Some models still wrap JSON in a markdown fence even when asked not to.
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL)
