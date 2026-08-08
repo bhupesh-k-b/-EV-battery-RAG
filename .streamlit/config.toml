@@ -1,0 +1,13 @@
+[theme]
+base = "dark"
+primaryColor = "#4CC38A"
+backgroundColor = "#0E1117"
+secondaryBackgroundColor = "#1A1D24"
+textColor = "#E6E6E6"
+
+[server]
+# Chunk payloads and per-stage traces are the largest things this app moves.
+maxMessageSize = 50
+
+[browser]
+gatherUsageStats = false

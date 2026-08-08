@@ -1,0 +1,33 @@
+# CPU-only torch wheels. This line also works on Streamlit Community Cloud,
+# which would otherwise pull the ~2.5 GB CUDA build and exceed the image limit.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# --- Core ---
+torch>=2.2
+numpy>=1.26,<2.2
+pydantic>=2.7
+python-dotenv>=1.0
+PyYAML>=6.0
+tqdm>=4.66
+
+# --- Ingestion ---
+PyMuPDF>=1.24          # PDF text extraction
+requests>=2.31         # arXiv API + PDF download
+
+# --- Embeddings (dense + late interaction) ---
+sentence-transformers>=3.0
+transformers>=4.41
+safetensors>=0.4       # reading ColBERT's linear projection out of the checkpoint
+
+# --- Vector store (dense + native sparse, embedded mode: no Docker needed) ---
+qdrant-client>=1.10
+
+# --- Generation / query expansion ---
+anthropic>=0.40
+
+# --- Demo UI ---
+streamlit>=1.35
+
+# --- Dev / test ---
+pytest>=8.2
+rank-bm25>=0.2.2       # test-only: reference implementation to validate our BM25

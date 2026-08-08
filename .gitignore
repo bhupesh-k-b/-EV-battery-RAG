@@ -1,0 +1,31 @@
+﻿.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+.env
+.env.local
+
+# Source PDFs are ~180 MB and rebuildable: scripts/ingest_corpus.py re-fetches
+# them from arXiv. The derived chunks are committed instead (see below).
+data/raw/
+
+# Committed on purpose, so a clone (and a Streamlit Cloud deploy) can serve the
+# demo without a 10-minute corpus rebuild:
+#   data/processed/  ~4 MB  chunks + BM25 statistics + paper metadata
+#   data/index/     ~16 MB  prebuilt Qdrant collection
+#   data/eval/            the held-out question set
+# Remove these lines if you would rather keep the repo lean and rebuild.
+
+# Embedded Qdrant takes an exclusive lock on the index directory at runtime.
+# The lock is per-process state, not index data - shipping it dirties a clone.
+data/index/qdrant/.lock
+
+# Bulky per-question benchmark dump; comparison.md and results.csv ARE committed.
+benchmarks/results_per_question.json
+
+.streamlit/secrets.toml
+.pytest_cache/
+.DS_Store
