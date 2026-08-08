@@ -267,13 +267,24 @@ def render_markdown(
             "context precision/recall measure whether retrieval gave the "
             "generator what it needed.",
             "",
-            "| Variant | Faithfulness | Answer relevancy | Context precision | Context recall |",
-            "|---|---|---|---|---|",
+            "`Scored` is how many questions produced a score out of how many "
+            "were attempted. Treat any row where those differ as indicative "
+            "only: the missing questions are not a random sample.",
+            "",
+            "| Variant | Scored | Faithfulness | Answer relevancy | Context precision | Context recall |",
+            "|---|---|---|---|---|---|",
         ]
         for result in results:
             g = result.generation
+            scored = g.get("n_scored")
+            attempted = g.get("n_attempted")
+            coverage = (
+                f"{int(scored)}/{int(attempted)}"
+                if scored is not None and attempted is not None
+                else "—"
+            )
             lines.append(
-                f"| `{result.name}` | {_fmt(g.get('faithfulness'))} | "
+                f"| `{result.name}` | {coverage} | {_fmt(g.get('faithfulness'))} | "
                 f"{_fmt(g.get('answer_relevancy'))} | "
                 f"{_fmt(g.get('context_precision'))} | {_fmt(g.get('context_recall'))} |"
             )

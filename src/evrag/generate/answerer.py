@@ -160,13 +160,16 @@ def generate(
             max_tokens=max_tokens,
             temperature=temperature,
         )
-    except LLMError as exc:
-        # A safety block or an empty candidate is a content outcome, not an
-        # outage: report it in place of the answer. Transport-level failures
-        # (auth, quota, overload) still propagate.
+    except Exception as exc:  # noqa: BLE001 - see below
+        # Every generation failure becomes a returned Answer rather than a
+        # raised exception, including transport-level ones (quota, auth,
+        # overload). The benchmark generates thousands of answers in one run;
+        # letting a single mid-run 429 unwind the stack discards every result
+        # computed up to that point, which is a far worse outcome than a row
+        # recording why it is empty. Callers can detect it via usage["error"].
         return Answer(
             question=question,
-            text=f"No answer was generated: {exc}. Try rephrasing the question.",
+            text=f"No answer was generated: {exc}",
             contexts=contexts,
             usage={"error": str(exc)},
         )

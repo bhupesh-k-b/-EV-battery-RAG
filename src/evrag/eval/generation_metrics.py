@@ -138,7 +138,11 @@ class RagasStyleEvaluator:
         model: str = DEFAULT_MODEL,
         dense_encoder=None,
         n_reverse_questions: int = 3,
-        max_tokens: int = 4000,
+        # Generous because reasoning models spend most of this on thinking
+        # tokens before the first character of JSON. A verdict list truncated
+        # at the ceiling fails to parse and takes all four metrics down with
+        # it, so headroom here is cheaper than a lost benchmark row.
+        max_tokens: int = 16000,
     ) -> None:
         self.api_key = api_key
         self.model = model
@@ -306,10 +310,24 @@ class RagasStyleEvaluator:
 
 
 def aggregate_generation(scores: list[GenerationScores]) -> dict[str, float]:
-    """Mean of each metric across questions, ignoring ``None`` values."""
+    """Mean of each metric across questions, ignoring ``None`` values.
+
+    ``n_scored`` and ``n_attempted`` are carried alongside the means because a
+    mean says nothing about how many questions survived to produce it. A run
+    that loses most of its generations to API failures still yields a
+    confident-looking 1.000, and if the losses correlate with something the
+    ablation is measuring — a slow variant self-throttles and so completes more
+    calls than a fast one — the comparison is confounded rather than merely
+    noisy. Reporting the denominator is what makes that visible.
+    """
     out: dict[str, float] = {}
+    scored = 0
     for key in ("faithfulness", "answer_relevancy", "context_precision", "context_recall"):
         values = [getattr(s, key) for s in scores if getattr(s, key) is not None]
         if values:
             out[key] = sum(values) / len(values)
+            scored = max(scored, len(values))
+    if out:
+        out["n_scored"] = float(scored)
+        out["n_attempted"] = float(len(scores))
     return out

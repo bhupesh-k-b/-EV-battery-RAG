@@ -21,7 +21,7 @@ import re
 # "-latest" tracks Google's current Flash release. Pinned model ids are
 # quota-allocated per model, and a project can hold zero quota for a given
 # pin while the alias resolves to one it can call.
-DEFAULT_MODEL = "gemini-flash-latest"
+DEFAULT_MODEL = "gemini-flash-lite-latest"
 
 # Some models still wrap JSON in a markdown fence even when asked not to.
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL)
@@ -63,13 +63,34 @@ def _usage(response, model: str) -> dict:
     }
 
 
+def _finish_reason(response) -> str:
+    candidates = getattr(response, "candidates", None) or []
+    if not candidates:
+        return ""
+    reason = getattr(candidates[0], "finish_reason", None)
+    # The SDK returns an enum; its name is the stable part.
+    return getattr(reason, "name", str(reason or ""))
+
+
 def _text_of(response) -> str:
-    """Extract text, turning a safety block into an explicit error.
+    """Extract text, turning a non-answer into an explicit, named error.
 
     ``response.text`` raises when the candidate was blocked or came back with
     no parts, and the message does not say which. Unpacking it here means
     callers see one exception type carrying a usable reason.
+
+    Truncation gets its own branch because it is the failure that lies. A
+    response cut off at the token ceiling is still *syntactically* the start of
+    a JSON object, so it surfaces downstream as "response was not JSON" and
+    reads like a model that cannot follow instructions. It is really a budget
+    that was too small.
     """
+    if _finish_reason(response) == "MAX_TOKENS":
+        raise LLMError(
+            "response hit max_tokens and was truncated. Reasoning models spend "
+            "part of this budget on thinking tokens before emitting any text, "
+            "so raise max_tokens rather than shortening the prompt."
+        )
     try:
         return response.text
     except Exception as exc:  # noqa: BLE001 - the SDK raises a bare ValueError

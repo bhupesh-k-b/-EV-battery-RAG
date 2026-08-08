@@ -132,7 +132,8 @@ def rate_answer(
             api_key=api_key,
             model=model,
             system=_JUDGE_SYSTEM + schema_rule(_JUDGE_SCHEMA),
-            max_tokens=1500,
+            # Headroom for thinking tokens; the rubric itself is ~50 tokens.
+            max_tokens=8000,
         )
         return {
             "relevance": float(parsed["relevance"]),
