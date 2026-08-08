@@ -8,10 +8,11 @@ query variants concrete rather than theoretical.
 
 from __future__ import annotations
 
-import json
 import re
 from statistics import mean
 from typing import Sequence
+
+from ..llm import DEFAULT_MODEL, generate_json, schema_rule
 
 _JUDGE_SYSTEM = """You rate answers produced by a retrieval system over \
 electric-vehicle and lithium-ion battery research papers.
@@ -117,7 +118,7 @@ def rate_answer(
     question: str,
     answer: str,
     api_key: str | None,
-    model: str = "claude-opus-5",
+    model: str = DEFAULT_MODEL,
 ) -> dict[str, float]:
     """Score one answer for relevance and helpfulness on a 1-5 rubric."""
     if not api_key:
@@ -125,27 +126,14 @@ def rate_answer(
     if not answer.strip():
         return {"relevance": 1.0, "helpfulness": 1.0, "backend": "empty-answer"}
 
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=api_key)
     try:
-        response = client.messages.create(
+        parsed, _ = generate_json(
+            f"<question>{question}</question>\n\n<answer>{answer}</answer>",
+            api_key=api_key,
             model=model,
+            system=_JUDGE_SYSTEM + schema_rule(_JUDGE_SCHEMA),
             max_tokens=1500,
-            system=_JUDGE_SYSTEM,
-            output_config={
-                "effort": "low",
-                "format": {"type": "json_schema", "schema": _JUDGE_SCHEMA},
-            },
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"<question>{question}</question>\n\n<answer>{answer}</answer>",
-                }
-            ],
         )
-        text = next((b.text for b in response.content if b.type == "text"), "{}")
-        parsed = json.loads(text)
         return {
             "relevance": float(parsed["relevance"]),
             "helpfulness": float(parsed["helpfulness"]),

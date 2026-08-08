@@ -2,7 +2,7 @@
 
 Two generation modes:
 
-**llm** (default when ``ANTHROPIC_API_KEY`` is set) — Claude reads a sampled
+**llm** (default when ``GOOGLE_API_KEY`` is set) — the model reads a sampled
 chunk and writes a natural question that the chunk answers, plus a reference
 answer grounded in it. This is what you want: the questions look like the ones
 a real user asks, with vocabulary that differs from the source text.
@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from evrag.config import load_config  # noqa: E402
+from evrag.llm import generate_json, schema_rule  # noqa: E402
 from evrag.types import Chunk  # noqa: E402
 
 _QUESTION_SYSTEM = """You write evaluation questions for a retrieval system \
@@ -145,23 +146,15 @@ def make_ict_question(chunk: Chunk, rng: random.Random) -> dict | None:
     }
 
 
-def make_llm_question(chunk: Chunk, client, model: str) -> dict | None:
-    """Ask Claude for a natural question answerable by this chunk."""
-    response = client.messages.create(
+def make_llm_question(chunk: Chunk, api_key: str, model: str) -> dict | None:
+    """Ask the model for a natural question answerable by this chunk."""
+    parsed, _ = generate_json(
+        f"<passage>\n{chunk.text}\n</passage>",
+        api_key=api_key,
         model=model,
+        system=_QUESTION_SYSTEM + schema_rule(_QUESTION_SCHEMA),
         max_tokens=1500,
-        system=_QUESTION_SYSTEM,
-        output_config={
-            "effort": "low",
-            "format": {"type": "json_schema", "schema": _QUESTION_SCHEMA},
-        },
-        messages=[{"role": "user", "content": f"<passage>\n{chunk.text}\n</passage>"}],
     )
-    text = next((b.text for b in response.content if b.type == "text"), "{}")
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
-        return None
 
     if not parsed.get("answerable") or not parsed.get("question"):
         return None
@@ -200,7 +193,7 @@ def main() -> int:
     if mode == "auto":
         mode = "llm" if cfg.has_llm else "ict"
     if mode == "llm" and not cfg.has_llm:
-        print("--mode llm requires ANTHROPIC_API_KEY.", file=sys.stderr)
+        print("--mode llm requires GOOGLE_API_KEY.", file=sys.stderr)
         return 1
 
     sampled = sample_chunks(chunks, args.n, seed=args.seed)
@@ -208,11 +201,6 @@ def main() -> int:
     print(f"Generating questions in '{mode}' mode…")
 
     rng = random.Random(args.seed)
-    client = None
-    if mode == "llm":
-        import anthropic
-
-        client = anthropic.Anthropic(api_key=cfg.anthropic_api_key)
 
     questions: list[dict] = []
     for i, chunk in enumerate(sampled, start=1):
@@ -220,7 +208,9 @@ def main() -> int:
             record = (
                 make_ict_question(chunk, rng)
                 if mode == "ict"
-                else make_llm_question(chunk, client, cfg.eval["judge_model"])
+                else make_llm_question(
+                    chunk, cfg.google_api_key, cfg.eval["judge_model"]
+                )
             )
         except Exception as exc:
             print(f"  ! [{i}] failed: {exc}")

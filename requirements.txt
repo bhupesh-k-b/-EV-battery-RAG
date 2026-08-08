@@ -23,7 +23,7 @@ safetensors>=0.4       # reading ColBERT's linear projection out of the checkpoi
 qdrant-client>=1.10
 
 # --- Generation / query expansion ---
-anthropic>=0.40
+google-generativeai>=0.8
 
 # --- Demo UI ---
 streamlit>=1.35

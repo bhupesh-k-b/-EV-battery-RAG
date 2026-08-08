@@ -111,10 +111,10 @@ def main() -> None:
 
         st.divider()
         if cfg.has_llm:
-            st.success("`ANTHROPIC_API_KEY` detected")
+            st.success("`GOOGLE_API_KEY` detected")
             st.caption(f"Generation: `{cfg.generation['model']}`")
         else:
-            st.warning("No `ANTHROPIC_API_KEY`")
+            st.warning("No `GOOGLE_API_KEY`")
             st.caption(
                 "Retrieval runs in full. Query expansion uses the deterministic "
                 "rule-based fallback and no answer is generated."

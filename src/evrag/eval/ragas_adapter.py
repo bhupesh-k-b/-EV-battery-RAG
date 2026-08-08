@@ -5,7 +5,7 @@ so the project does not depend on LangChain and `datasets` at runtime. This
 adapter exists so the numbers can be validated against the reference
 implementation when someone wants that:
 
-    pip install ragas langchain-anthropic
+    pip install ragas langchain-google-genai
     python -c "from evrag.eval.ragas_adapter import evaluate_with_ragas"
 
 It is intentionally thin and is not imported anywhere in the main pipeline.
@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from ..llm import DEFAULT_MODEL
+
 
 def evaluate_with_ragas(
     questions: Sequence[str],
@@ -22,7 +24,7 @@ def evaluate_with_ragas(
     contexts: Sequence[Sequence[str]],
     references: Sequence[str],
     api_key: str,
-    model: str = "claude-opus-5",
+    model: str = DEFAULT_MODEL,
 ) -> dict:
     """Run the reference RAGAS metrics over an already-executed set of answers.
 
@@ -30,7 +32,7 @@ def evaluate_with_ragas(
     """
     try:
         from datasets import Dataset
-        from langchain_anthropic import ChatAnthropic
+        from langchain_google_genai import ChatGoogleGenerativeAI
         from ragas import evaluate
         from ragas.metrics import (
             answer_relevancy,
@@ -41,7 +43,7 @@ def evaluate_with_ragas(
     except ImportError as exc:  # pragma: no cover - optional path
         raise ImportError(
             "The ragas cross-check needs extra packages:\n"
-            "    pip install ragas langchain-anthropic datasets"
+            "    pip install ragas langchain-google-genai datasets"
         ) from exc
 
     dataset = Dataset.from_dict(
@@ -52,7 +54,9 @@ def evaluate_with_ragas(
             "ground_truth": list(references),
         }
     )
-    judge = ChatAnthropic(model=model, anthropic_api_key=api_key, max_tokens=4000)
+    judge = ChatGoogleGenerativeAI(
+        model=model, google_api_key=api_key, max_output_tokens=4000
+    )
     result = evaluate(
         dataset,
         metrics=[faithfulness, answer_relevancy, context_precision, context_recall],

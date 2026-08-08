@@ -1,7 +1,7 @@
 """Layer 2 — end-to-end generation metrics (RAGAS definitions).
 
-Implements the four standard RAGAS metrics directly against the Claude API
-rather than through the `ragas` package. Two reasons, both defensible:
+Implements the four standard RAGAS metrics directly against the LLM API rather
+than through the `ragas` package. Two reasons, both defensible:
 
 1. **Dependency weight.** `ragas` pulls in LangChain, `datasets`, and its own
    LLM/embedding wrappers. That is a large surface to keep working on Windows
@@ -30,11 +30,12 @@ The metrics, as RAGAS defines them:
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from typing import Sequence
 
 import numpy as np
+
+from ..llm import DEFAULT_MODEL, generate_json, schema_rule
 
 # --- judge prompts -----------------------------------------------------------
 
@@ -129,12 +130,12 @@ class GenerationScores:
 
 
 class RagasStyleEvaluator:
-    """Computes the four metrics using Claude as judge plus a local encoder."""
+    """Computes the four metrics using an LLM judge plus a local encoder."""
 
     def __init__(
         self,
         api_key: str | None,
-        model: str = "claude-opus-5",
+        model: str = DEFAULT_MODEL,
         dense_encoder=None,
         n_reverse_questions: int = 3,
         max_tokens: int = 4000,
@@ -144,34 +145,23 @@ class RagasStyleEvaluator:
         self.dense_encoder = dense_encoder
         self.n_reverse_questions = n_reverse_questions
         self.max_tokens = max_tokens
-        self._client = None
 
     @property
     def available(self) -> bool:
         return self.api_key is not None
 
-    @property
-    def client(self):
-        if self._client is None:
-            import anthropic
-
-            self._client = anthropic.Anthropic(api_key=self.api_key)
-        return self._client
-
     # --- low-level judge call ---------------------------------------------
     def _judge(self, system: str, user: str, schema: dict) -> dict:
-        response = self.client.messages.create(
+        """One judge call. The schema goes in the prompt, since the JSON
+        response type guarantees valid JSON but not a particular shape."""
+        payload, _ = generate_json(
+            user,
+            api_key=self.api_key,
             model=self.model,
+            system=system + schema_rule(schema),
             max_tokens=self.max_tokens,
-            system=system,
-            output_config={
-                "effort": "low",
-                "format": {"type": "json_schema", "schema": schema},
-            },
-            messages=[{"role": "user", "content": user}],
         )
-        text = next((b.text for b in response.content if b.type == "text"), "{}")
-        return json.loads(text)
+        return payload
 
     @staticmethod
     def _numbered(items: Sequence[str], label: str) -> str:
@@ -289,7 +279,7 @@ class RagasStyleEvaluator:
     ) -> GenerationScores:
         """Compute all four metrics for one question."""
         if not self.available:
-            return GenerationScores(detail={"skipped": "no ANTHROPIC_API_KEY"})
+            return GenerationScores(detail={"skipped": "no GOOGLE_API_KEY"})
 
         scores = GenerationScores()
         try:

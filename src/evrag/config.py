@@ -122,20 +122,20 @@ class Config:
 
     # --- credentials -------------------------------------------------------
     @property
-    def anthropic_api_key(self) -> str | None:
-        """Return the Anthropic key if one is configured, else ``None``.
+    def google_api_key(self) -> str | None:
+        """Return the Gemini key if one is configured, else ``None``.
 
         A missing key is a supported state: query expansion falls back to
         deterministic rule-based variants and generation is skipped, so the
         entire retrieval half of the pipeline stays runnable and benchmarkable
         offline.
         """
-        key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        key = os.environ.get("GOOGLE_API_KEY", "").strip()
         return key or None
 
     @property
     def has_llm(self) -> bool:
-        return self.anthropic_api_key is not None
+        return self.google_api_key is not None
 
     def with_overrides(self, overrides: Mapping[str, Any]) -> "Config":
         return Config(_deep_merge(self.raw, overrides))

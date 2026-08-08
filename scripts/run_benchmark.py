@@ -3,7 +3,7 @@
     # Retrieval metrics only — no API key needed, no cost.
     python scripts/run_benchmark.py --no-generate
 
-    # All three metric layers (needs ANTHROPIC_API_KEY).
+    # All three metric layers (needs GOOGLE_API_KEY).
     python scripts/run_benchmark.py --limit 25
 
     # Just two variants, e.g. to check one change quickly.
@@ -64,7 +64,7 @@ def main() -> int:
 
     if generate and not cfg.has_llm:
         print(
-            "No ANTHROPIC_API_KEY found — generation and the RAGAS-style layer "
+            "No GOOGLE_API_KEY found — generation and the RAGAS-style layer "
             "will fall back to offline stand-ins.\n"
             "For a clean retrieval-only benchmark, pass --no-generate.\n"
         )

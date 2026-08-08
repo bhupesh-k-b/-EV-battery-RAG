@@ -241,7 +241,7 @@ class RAGPipeline:
             if variant.use_expansion:
                 result = expansion.expand(
                     question,
-                    api_key=self.cfg.anthropic_api_key,
+                    api_key=self.cfg.google_api_key,
                     model=self.cfg.query_expansion["model"],
                     n_variants=variant.n_variants,
                     max_tokens=self.cfg.query_expansion["max_tokens"],
@@ -319,11 +319,10 @@ class RAGPipeline:
             result = answerer.generate(
                 question,
                 trace.final,
-                api_key=self.cfg.anthropic_api_key,
+                api_key=self.cfg.google_api_key,
                 model=gen_cfg["model"],
                 max_tokens=gen_cfg["max_tokens"],
-                effort=gen_cfg["effort"],
-                native_citations=gen_cfg["native_citations"],
+                temperature=gen_cfg["temperature"],
             )
 
         trace.timings_ms["end_to_end"] = (

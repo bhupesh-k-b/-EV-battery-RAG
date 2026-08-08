@@ -149,7 +149,7 @@ def run_variant(
                 rating = ux.rate_answer(
                     record.question,
                     answer.text,
-                    pipeline.cfg.anthropic_api_key,
+                    pipeline.cfg.google_api_key,
                     pipeline.cfg.eval["judge_model"],
                 )
                 ux_ratings.append(rating)
@@ -258,7 +258,7 @@ def render_markdown(
             )
     else:
         lines.append(
-            "_Not computed — requires `ANTHROPIC_API_KEY` and a run with "
+            "_Not computed — requires `GOOGLE_API_KEY` and a run with "
             "generation enabled._"
         )
 
@@ -392,7 +392,7 @@ def run_benchmark(
     evaluator = None
     if generate and cfg.has_llm:
         evaluator = RagasStyleEvaluator(
-            api_key=cfg.anthropic_api_key,
+            api_key=cfg.google_api_key,
             model=cfg.eval["judge_model"],
             dense_encoder=pipeline.dense_encoder,
         )

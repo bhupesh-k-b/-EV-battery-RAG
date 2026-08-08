@@ -10,10 +10,10 @@
    at `app/streamlit_app.py` on your default branch.
 3. Add the API key under **Settings → Secrets**:
    ```toml
-   ANTHROPIC_API_KEY = "sk-ant-..."
+   GOOGLE_API_KEY = "..."
    ```
    Streamlit exposes secrets as environment variables, which is exactly where
-   `Config.anthropic_api_key` looks — no code change needed.
+   `Config.google_api_key` looks — no code change needed.
 4. First boot downloads the embedding models (~130 MB for BGE). If the
    prebuilt Qdrant collection cannot be opened by the container's
    `qdrant-client` version, `RAGPipeline(auto_build=True)` rebuilds it from

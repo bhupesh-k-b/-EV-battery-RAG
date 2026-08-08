@@ -37,7 +37,7 @@ separately, because "we added a reranker and things felt better" is not a result
 
 ```mermaid
 flowchart TD
-    Q["User question"] --> QE["1 · Query expansion<br/>Claude → 5 variants"]
+    Q["User question"] --> QE["1 · Query expansion<br/>LLM → 5 variants"]
     QE --> V["6 query variants<br/>(1 original + 5 generated)"]
 
     V --> R["2/3 · Per-variant hybrid search"]
@@ -52,7 +52,7 @@ flowchart TD
     C --> RR["4 · Late-interaction rerank<br/>ColBERT MaxSim<br/>(shared doc encoding)"]
     RR --> F2["5 · Cross-variant RRF"]
     F2 --> TOP["Top-K chunks"]
-    TOP --> G["6 · Generation<br/>Claude + native citations"]
+    TOP --> G["6 · Generation<br/>LLM + numbered sources"]
     G --> A["Answer with<br/>chunk-level citations"]
 ```
 
@@ -72,13 +72,13 @@ model or a corpus changes. RRF needs none.
 
 | # | Stage | Implementation | Module |
 |---|---|---|---|
-| 1 | Query expansion | Claude with a JSON-schema-constrained output; deterministic rule-based fallback offline | `query/expansion.py` |
+| 1 | Query expansion | Gemini returning JSON; deterministic rule-based fallback offline | `query/expansion.py` |
 | 2 | Dense retrieval | `BAAI/bge-small-en-v1.5`, cosine, asymmetric query instruction prefix | `embed/dense.py` |
 | 2 | Sparse retrieval | BM25 decomposed into sparse vectors, served by Qdrant | `embed/sparse.py` |
 | 3 | Per-query fusion | RRF over the dense and sparse lists | `fuse/rrf.py` |
 | 4 | Reranking | ColBERT v2 MaxSim over token embeddings | `rerank/late_interaction.py` |
 | 5 | Cross-query fusion | RRF over the six reranked lists | `fuse/rrf.py` |
-| 6 | Generation | Claude with `document` blocks and citations enabled | `generate/answerer.py` |
+| 6 | Generation | Gemini over numbered sources, `[n]` markers parsed back to chunks | `generate/answerer.py` |
 
 ---
 
@@ -124,11 +124,17 @@ is what RAG-Fusion is for — so the union is far smaller. Encoding the union
 once and reusing the token embeddings across all six queries turns the
 dominant cost of this stage into a matrix multiply.
 
-**Citations are structural, not self-reported.** Each retrieved chunk is passed
-to the API as its own `document` block with citations enabled, so the response
-carries character-level spans and the index of the source document. The model
-cannot invent a `[3]` that points nowhere. This also keeps the faithfulness
-metric from being circular.
+**Citations are model-reported, and the parser is what bounds the damage.**
+Each chunk goes to the model as a numbered source and comes back cited as
+`[n]`. That is weaker than it sounds and the weakness is worth naming: the
+model chooses the number, so it can attach the wrong one to a sentence or omit
+it. `_parse_citations` therefore keeps a marker only if it indexes a chunk that
+was actually retrieved — a `[47]` against eight sources is dropped, not
+rendered — and each chunk yields at most one entry. What that buys is narrow:
+every marker shown points at a real passage. It does *not* establish that the
+passage supports the sentence. Which is precisely why the Layer 2 faithfulness
+metric re-judges the answer against the contexts rather than counting markers;
+if it trusted them, it would be measuring the model's own bookkeeping.
 
 **Qdrant runs embedded.** `QdrantClient(path=...)` means no Docker daemon for a
 clone-and-run README and no external service for a Streamlit Cloud deploy. The
@@ -158,7 +164,7 @@ retrieval-component metric reveals the problem.
 | **3 · User experience** | Is it fast and useful? | p50/p95 end-to-end latency, per-stage breakdown, 1–5 relevance and helpfulness rating | Partly |
 
 Layer 2 implements the four RAGAS metric *definitions* directly against the
-Claude API rather than importing `ragas`. The package pulls in LangChain and
+LLM API rather than importing `ragas`. The package pulls in LangChain and
 `datasets` for four metrics whose definitions fit on one screen, and a number
 you cannot explain is not a number you can defend in a review. The judge prompts
 are in `eval/generation_metrics.py`; an optional
@@ -169,7 +175,7 @@ the real library for anyone who wants it.
 
 `scripts/build_eval_set.py` generates held-out questions in one of two modes:
 
-- **`llm`** — Claude reads a sampled chunk and writes a natural question it
+- **`llm`** — the model reads a sampled chunk and writes a natural question it
   answers, explicitly instructed *not* to reuse the passage's phrasing. This is
   the mode to report.
 - **`ict`** — Inverse Cloze Task (Lee et al. 2019): a sentence is removed from
@@ -211,7 +217,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 pip install -e . --no-deps
 
-cp .env.example .env        # optional: add ANTHROPIC_API_KEY
+cp .env.example .env        # optional: add GOOGLE_API_KEY
 ```
 
 Build the corpus and index (~10 minutes on CPU; downloads ~60 open-access

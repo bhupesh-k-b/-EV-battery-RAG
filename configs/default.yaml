@@ -76,24 +76,22 @@ retrieval:
 query_expansion:
   enabled: true
   n_variants: 5            # 5 generated + 1 original = 6 query variants
-  model: claude-opus-5
+  model: gemini-2.0-flash
   max_tokens: 2000
-  # When no ANTHROPIC_API_KEY is present, fall back to deterministic
+  # When no GOOGLE_API_KEY is present, fall back to deterministic
   # rule-based variants so the retrieval half stays fully testable offline.
   offline_fallback: true
 
 generation:
-  model: claude-opus-5
+  model: gemini-2.0-flash
   max_tokens: 4000
-  effort: high             # low | medium | high | xhigh | max
-  # Anthropic native citations: each retrieved chunk is passed as a `document`
-  # content block with citations enabled, so the model returns character-level
-  # spans pointing back into specific chunks rather than self-reported markers.
-  native_citations: true
+  # Answers are prose, so a little sampling reads better than greedy decoding.
+  # The judges in eval/ run at 0 instead — they need a stable structure.
+  temperature: 0.7
 
 eval:
   questions_path: data/eval/questions.jsonl
   results_dir: benchmarks
   k_values: [1, 3, 5, 10]
   latency_percentiles: [50, 95]
-  judge_model: claude-opus-5
+  judge_model: gemini-2.0-flash

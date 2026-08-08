@@ -70,40 +70,47 @@ contaminate p50/p95. In a served deployment they are paid once per container.
 
 ---
 
-## 3. Cost per question (Claude Opus 5)
+## 3. Cost per question (Gemini 2.0 Flash)
 
-Opus 5 is **$5 / M input tokens** and **$25 / M output tokens**.
+At the published paid-tier rate of **$0.10 / M input tokens** and
+**$0.40 / M output tokens**. Check current pricing before quoting these —
+rates move, the token counts below do not.
 
 | Call | Input tokens | Output tokens | Cost |
 |---|---|---|---|
-| Query expansion (1 call, `effort: low`) | ~400 (system prompt + question) | ~150 | ~$0.006 |
-| Generation, 8 chunks × ~450 tokens | ~3 900 | ~600 | ~$0.035 |
-| **Full pipeline, per question** | ~4 300 | ~750 | **~$0.041** |
-| Single-query hybrid (no expansion) | ~3 900 | ~600 | **~$0.035** |
+| Query expansion (1 call) | ~400 (system prompt + question) | ~150 | ~$0.0001 |
+| Generation, 8 chunks × ~450 tokens | ~3 900 | ~600 | ~$0.0006 |
+| **Full pipeline, per question** | ~4 300 | ~750 | **~$0.0007** |
+| Single-query hybrid (no expansion) | ~3 900 | ~600 | **~$0.0006** |
 
-**Query expansion adds roughly 15% to the per-question LLM bill** — about
-$0.006. The retrieval fan-out itself adds no API cost at all, because dense,
-sparse, and late-interaction inference all run locally.
+**Query expansion adds roughly 15% to the per-question LLM bill.** The
+proportion is the number that transfers between models; the absolute figure is
+small enough here that it stops being the interesting lever. The retrieval
+fan-out itself adds no API cost at all, because dense, sparse, and
+late-interaction inference all run locally.
 
 The generation call dominates, and it is dominated in turn by the retrieved
 context. `retrieval.final_top_k` is therefore the strongest cost lever in the
-system: going from 8 chunks to 4 roughly halves input tokens and takes the
-per-question cost to ~$0.021, while going to 12 pushes it to ~$0.057. Tune that
-against the Recall@K column, not by intuition.
+system: going from 8 chunks to 4 roughly halves generation input tokens and
+takes the per-question cost to ~$0.0006, while going to 12 pushes it to
+~$0.0009. Tune that against the Recall@K column, not by intuition.
 
-Three cheap reductions, in order of leverage:
+At this price point the honest framing is that **latency, not cost, is the
+binding constraint** — the p95 numbers in section 2 will drive a design
+decision long before the bill does. The reductions below are worth knowing, but
+only the second one is worth doing for its own sake:
 
 1. **Run expansion on a smaller model.** Query rewriting is not a reasoning
-   task. Claude Haiku 4.5 ($1 / $5 per MTok) does it at roughly a fifth the
-   cost — set `query_expansion.model` in `configs/default.yaml`. This is the
-   one change I would make first for a production deployment.
+   task, and `gemini-2.0-flash-lite` is cheaper still — set
+   `query_expansion.model` in `configs/default.yaml`.
 2. **Cache the expansion.** Query variants are a pure function of the question.
    A cache keyed on the normalised question eliminates the call entirely for
    repeat traffic, which in a demo or an FAQ-shaped workload is most of it.
-3. **Prompt-cache the system prompt.** The generation system prompt is stable;
-   the retrieved documents are not, and they sit after it. At ~250 tokens the
-   system prompt is below the 512-token minimum cacheable prefix for Opus 5, so
-   this only pays off if the prompt grows or if few-shot examples are added.
+   This one also removes an API round-trip from the critical path, which is
+   the constraint that actually matters.
+3. **Context caching does not apply here.** Gemini's explicit context cache has
+   a minimum size far above this ~250-token system prompt, and the retrieved
+   documents — the bulk of the input — differ on every request by design.
 
 ---
 
